@@ -115,7 +115,7 @@ At 10am on show day (in the event's timezone), everyone signed up gets a reminde
 
 Vercel Cron (see `vercel.json`) calls `/api/cron/day-of-reminders` every 15 minutes from 14:00 to 15:45 UTC, which covers 10am Eastern in both daylight and standard time. `src/lib/reminders.ts` decides whether it's actually time, so daylight saving doesn't matter and later calls are harmless retries. Each signup is stamped with `reminder_sent_at` right before its email, so nobody gets two.
 
-The admin page's "Day-of Reminder Test" runs the same logic as if it were any time you pick, but only emails you: a sample of each email plus the list of who would get one.
+The admin page's "Day-of Reminder Test" runs the same logic as if it were any time you pick on the next show's date, but only emails you: a sample of each email plus the list of who would get one.
 
 ## Deployment
 

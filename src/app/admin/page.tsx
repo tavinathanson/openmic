@@ -88,13 +88,11 @@ export default function AdminPage() {
   const [pastLineup, setPastLineup] = useState<PastLineup | null>(null);
   const [pastLoading, setPastLoading] = useState(false);
   const [pastError, setPastError] = useState<string | null>(null);
-  const [reminderAt, setReminderAt] = useState('');
+  const [reminderTime, setReminderTime] = useState('10:00');
   const [reminderResult, setReminderResult] = useState<ReminderTestResult | null>(null);
   const [reminderBusy, setReminderBusy] = useState(false);
 
-  // Default the reminder test to 10am on the active show date, when the real one goes out.
   const activeDate = pastDates.find((d) => d.id === activeDateId);
-  const reminderTestAt = reminderAt || (activeDate ? `${activeDate.date}T10:00` : '');
 
   const testReminders = async () => {
     setReminderBusy(true);
@@ -102,7 +100,7 @@ export default function AdminPage() {
       const res = await fetch('/api/admin/reminders', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ at: reminderTestAt }),
+        body: JSON.stringify({ time: reminderTime }),
       });
       const data = await res.json();
       setReminderResult(res.ok ? data : { message: data.error || 'Reminder test failed', sent: [] });
@@ -914,19 +912,20 @@ export default function AdminPage() {
         <div className="bg-card rounded-xl p-6 shadow-sm border border-border">
           <h2 className="text-xl font-semibold mb-1 text-gray-800">Day-of Reminder Test</h2>
           <p className="text-sm text-gray-500 mb-4">
-            See what the 10am reminder would do at a given time (Eastern). Only you get emailed: a sample of each email
-            and the list of who would get one.
+            See what the 10am reminder would do at a given time on show day
+            {activeDate ? ` (${formatEventDate(activeDate.date)})` : ''}, Eastern. Only you get emailed: a sample of each
+            email and the list of who would get one.
           </p>
           <div className="flex gap-2">
             <input
-              type="datetime-local"
-              value={reminderTestAt}
-              onChange={(e) => setReminderAt(e.target.value)}
+              type="time"
+              value={reminderTime}
+              onChange={(e) => setReminderTime(e.target.value)}
               className="flex-1 border border-gray-300 rounded-md px-3 py-1.5 text-sm"
             />
             <button
               onClick={testReminders}
-              disabled={reminderBusy || !reminderTestAt}
+              disabled={reminderBusy || !reminderTime}
               className="text-sm bg-white border border-gray-300 text-gray-700 px-3 py-1.5 rounded-md hover:bg-gray-50 transition-colors disabled:opacity-50"
             >
               {reminderBusy ? 'Testing…' : '✉️ Test reminders'}
