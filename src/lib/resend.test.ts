@@ -12,7 +12,7 @@ vi.mock('resend', () => ({
 }));
 
 // Now import the functions to test
-import { sendEmailErrorNotification, sendCancellationNotification, buildDayOfReminder } from './resend';
+import { sendEmailErrorNotification, sendCancellationNotification, sendConfirmationEmail, buildDayOfReminder } from './resend';
 
 describe('sendEmailErrorNotification', () => {
   beforeEach(() => {
@@ -195,5 +195,25 @@ describe('buildDayOfReminder', () => {
     expect(html).toContain('Thanks!<br>Tavi');
     expect(html).not.toContain('cancel');
     expect(html).not.toContain('/list');
+  });
+});
+
+describe('sendConfirmationEmail', () => {
+  beforeEach(() => {
+    mockSend.mockClear();
+    mockSend.mockResolvedValue({ data: { id: 'test-email-id' } });
+  });
+
+  const send = (comicCount?: number) =>
+    sendConfirmationEmail('a@example.com', 'audience', 'signup-1', new Date('2025-12-03'), '19:00', 'America/New_York', comicCount);
+
+  it('tells same-day audience how many comics are signed up', async () => {
+    await send(13);
+    expect(mockSend.mock.calls[0][0].html).toContain('! 13 comics are signed up to perform. See you there!');
+  });
+
+  it('leaves the count out when none is given', async () => {
+    await send();
+    expect(mockSend.mock.calls[0][0].html).not.toContain('signed up to perform');
   });
 });

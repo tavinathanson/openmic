@@ -4,7 +4,8 @@ import { getActiveOpenMicDate } from '@/lib/repos/dates';
 import { getOrCreatePersonId } from '@/lib/repos/people';
 import { countComedians, createSignup, getSignupForDate } from '@/lib/repos/signups';
 import { isUniqueViolation } from '@/lib/db';
-import { isComedianSignupWindowOpen, getComedianSignupOpenDate } from '@/lib/openMic';
+import { isComedianSignupWindowOpen, getComedianSignupOpenDate, getReminderSendAt } from '@/lib/openMic';
+import { countPerformingComics } from '@/lib/reminders';
 import { sendConfirmationEmail, sendWaitlistEmail, sendEmailErrorNotification } from '@/lib/resend';
 
 export async function POST(request: Request) {
@@ -88,7 +89,12 @@ export async function POST(request: Request) {
       if (isWaitlist) {
         await sendWaitlistEmail(email, signup.id, eventDate, activeDate.time, activeDate.timezone);
       } else {
-        await sendConfirmationEmail(email, type, signup.id, eventDate, activeDate.time, activeDate.timezone);
+        // Audience signing up after the day-of reminders went out (so they won't get one)
+        // hear how many comics are on in their confirmation instead.
+        const comicCount = type === 'audience' && new Date() >= getReminderSendAt(activeDate.date, activeDate.timezone)
+          ? await countPerformingComics(activeDate.id)
+          : undefined;
+        await sendConfirmationEmail(email, type, signup.id, eventDate, activeDate.time, activeDate.timezone, comicCount);
       }
     } catch (emailError) {
       console.error('Failed to send signup email:', emailError);

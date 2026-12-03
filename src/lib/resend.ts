@@ -37,6 +37,12 @@ interface EmailParams {
   timezone?: string;
   type?: 'comedian' | 'audience';
   isWaitlist?: boolean;
+  comicCount?: number;
+}
+
+/** e.g. "12 comics are signed up to perform." */
+function comicsSentence(count: number): string {
+  return `${count} comic${count === 1 ? ' is' : 's are'} signed up to perform.`;
 }
 
 async function sendEmail({
@@ -46,7 +52,8 @@ async function sendEmail({
   time,
   timezone = 'America/New_York',
   type = 'comedian',
-  isWaitlist = false
+  isWaitlist = false,
+  comicCount,
 }: EmailParams) {
   // Validate date
   if (!date || isNaN(date.getTime())) {
@@ -68,7 +75,7 @@ async function sendEmail({
   } else if (type === 'comedian') {
     message = `Thank you for signing up to perform at the Crave Laughs open mic at ${formattedTime} ${dateText}! If you can't make it, please cancel your spot by replying to this email or <a href="${cancelUrl}">clicking here</a>. Canceling is fine, no-showing is not.`;
   } else {
-    message = `Thank you for signing up to attend the Crave Laughs open mic night at ${formattedTime} ${dateText}! See you there!`;
+    message = `Thank you for signing up to attend the Crave Laughs open mic night at ${formattedTime} ${dateText}!${comicCount === undefined ? '' : ` ${comicsSentence(comicCount)}`} See you there!`;
   }
   
   await resend.emails.send({
@@ -88,7 +95,8 @@ export async function sendConfirmationEmail(
   id: string,
   date: Date,
   time: string,
-  timezone: string = 'America/New_York'
+  timezone: string = 'America/New_York',
+  comicCount?: number
 ) {
   return sendEmail({
     email,
@@ -96,7 +104,8 @@ export async function sendConfirmationEmail(
     date,
     time,
     timezone,
-    type
+    type,
+    comicCount,
   });
 }
 
@@ -225,10 +234,9 @@ export function buildDayOfReminder(p: DayOfReminderParams): { subject: string; h
   const venue = `<a href="${VENUE_MAP_URL}">${VENUE_NAME}</a>`;
 
   if (p.type === 'audience') {
-    const comics = `${p.comicCount} comic${p.comicCount === 1 ? ' is' : 's are'} signed up to perform.`;
     return {
       subject: `Reminder: tonight's open mic at ${VENUE_NAME} @${start}`,
-      html: `<p>You're signed up to watch tonight's open mic! The show starts at ${start} at ${venue}, come any time. ${comics}</p>\n${SIGN_OFF}`,
+      html: `<p>You're signed up to watch tonight's open mic! The show starts at ${start} at ${venue}, come any time. ${comicsSentence(p.comicCount)}</p>\n${SIGN_OFF}`,
     };
   }
 

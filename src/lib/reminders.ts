@@ -8,6 +8,12 @@ import type { OpenMicDate } from './db-types';
 const SEND_SPACING_MS = 600;
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
+/** Comics on the lineup for a date: off the waitlist and not marked as not coming. */
+export async function countPerformingComics(dateId: string): Promise<number> {
+  const comics = await listComediansForDate(dateId);
+  return comics.filter((c) => !c.is_waitlist && c.check_in_status !== 'not_coming').length;
+}
+
 export interface ReminderRun {
   test: boolean;
   ran: boolean; // false when there was no show or it wasn't reminder time
@@ -43,8 +49,7 @@ export async function runDayOfReminders(
   if (now < sendAt) return skip(`Too early: reminders for ${date.date} go out at ${formatClock(sendAt, date.timezone)}.`);
   if (now >= startsAt) return skip(`Too late: the ${date.date} show has already started, so no reminders.`);
 
-  const comics = await listComediansForDate(date.id);
-  const comicCount = comics.filter((c) => !c.is_waitlist && c.check_in_status !== 'not_coming').length;
+  const comicCount = await countPerformingComics(date.id);
   const email = {
     startsAt,
     checkInBy: getCheckInOpensAt(date.date, date.time, date.timezone),
