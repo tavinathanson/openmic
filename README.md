@@ -55,6 +55,9 @@ DATABASE_URL=postgres://user:password@host:5432/dbname
 ADMIN_PASSWORD=choose-a-strong-password
 ADMIN_SESSION_SECRET=long-random-string-used-to-sign-the-admin-cookie
 
+# Vercel Cron: Vercel sends this to the /api/cron routes so nobody else can trigger them
+CRON_SECRET=another-long-random-string
+
 # Email Configuration
 RESEND_API_KEY=your_resend_api_key
 
@@ -155,10 +158,7 @@ The application can track new comedian emails by creating date-specific Google S
      ```
    - **Important:** The JSON must be on a single line. You can use a tool like `jq -c . < key.json` to compact it.
    
-   - For GitHub Actions, add these as repository secrets:
-     - Go to Settings → Secrets and variables → Actions
-     - Add `GOOGLE_SERVICE_ACCOUNT_KEY` (paste the entire JSON content)
-     - Add `GOOGLE_SHEET_ID`
+   - In production, add both to your Vercel project's environment variables (Settings → Environment Variables).
 
 4. **Manual sync:**
    ```bash
@@ -166,10 +166,10 @@ The application can track new comedian emails by creating date-specific Google S
    ```
 
 5. **Automatic daily check:**
-   - The GitHub Actions workflow runs daily at 1pm UTC (8am EST / 9am EDT)
+   - Vercel Cron calls `/api/cron/sync-sheets` daily at 1pm UTC (8am EST / 9am EDT); see `vercel.json`
    - It checks if there was an open mic yesterday (based on Eastern Time)
    - If yes, it creates a new sheet with any new comedian emails
-   - You can also trigger it manually from the GitHub Actions tab
+   - You can also run it by hand from the Cron Jobs page in Vercel's project settings
 
 The sync process:
 - Runs automatically the day after each open mic (or can be triggered manually)
@@ -182,7 +182,7 @@ The sync process:
 
 At 10am on show day (in the event's timezone), everyone signed up gets a reminder: comics get the lottery, cancel and live list details; audience get a one-line note with the comic count. Waitlisted comics, anyone marked not coming, and anyone who signed up after 10am are skipped. After each run you get a report of who got one, and anyone whose email failed is named at the top so you can reach out.
 
-The `.github/workflows/day-of-reminders.yml` schedule polls every 15 minutes through the late morning; `src/lib/reminders.ts` decides whether it's time, so daylight saving and late runs don't matter. Each signup is stamped with `reminder_sent_at` right before its email, so nobody gets two. It needs these repository secrets in addition to `DATABASE_URL`: `RESEND_API_KEY`, `NEXT_PUBLIC_APP_EMAIL`, `NEXT_PUBLIC_APP_URL`, `EXTRA_NOTIFY_EMAIL`.
+Vercel Cron (see `vercel.json`) calls `/api/cron/day-of-reminders` every 15 minutes from 14:00 to 15:45 UTC, which covers 10am Eastern in both daylight and standard time. `src/lib/reminders.ts` decides whether it's actually time, so daylight saving doesn't matter and later calls are harmless retries. Each signup is stamped with `reminder_sent_at` right before its email, so nobody gets two.
 
 The admin page's "Day-of Reminder Test" runs the same logic as if it were any time you pick, but only emails you: a sample of each email plus the list of who would get one.
 
