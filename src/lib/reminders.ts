@@ -2,6 +2,7 @@ import { getOpenMicDateOn } from './repos/dates';
 import { claimReminder, listComediansForDate, listReminderRecipients } from './repos/signups';
 import { getCheckInOpensAt, getEventStart, getReminderSendAt, todayEastern, formatClock } from './openMic';
 import { sendDayOfReminder, sendReminderReport, type ReminderPerson } from './resend';
+import type { OpenMicDate } from './db-types';
 
 // Resend's default rate limit is a few requests per second; stay under it.
 const SEND_SPACING_MS = 600;
@@ -9,6 +10,7 @@ const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
 export interface ReminderRun {
   test: boolean;
+  ran: boolean; // false when there was no show or it wasn't reminder time
   message: string;
   sent: ReminderPerson[];
   failed: ReminderPerson[];
@@ -20,20 +22,26 @@ export interface ReminderRun {
  *
  * In test mode nobody else is emailed and nothing is recorded: the organizer
  * gets one sample of each email plus a report of who would have gotten one.
+ * Tests can pass the show and the send time to use instead of today's show at 10am.
  * Otherwise each person is claimed right before their email, and the organizer
  * gets a report naming anyone whose reminder failed.
  */
-export async function runDayOfReminders(now: Date, { test }: { test: boolean }): Promise<ReminderRun> {
-  const done = (message: string, sent: ReminderPerson[] = [], failed: ReminderPerson[] = []) => ({ test, message, sent, failed });
+export async function runDayOfReminders(
+  now: Date,
+  { test, show, sendAt: sendAtOverride }: { test: boolean; show?: OpenMicDate; sendAt?: Date }
+): Promise<ReminderRun> {
+  const done = (message: string, sent: ReminderPerson[] = [], failed: ReminderPerson[] = [], ran = true) =>
+    ({ test, ran, message, sent, failed });
+  const skip = (message: string) => done(message, [], [], false);
 
   const today = todayEastern(now);
-  const date = await getOpenMicDateOn(today);
-  if (!date) return done(`No open mic on ${today}, so no reminders.`);
+  const date = show ?? (await getOpenMicDateOn(today));
+  if (!date) return skip(`No open mic on ${today}, so no reminders.`);
 
-  const sendAt = getReminderSendAt(date.date, date.timezone);
+  const sendAt = sendAtOverride ?? getReminderSendAt(date.date, date.timezone);
   const startsAt = getEventStart(date.date, date.time, date.timezone);
-  if (now < sendAt) return done(`Too early: reminders for ${date.date} go out at ${formatClock(sendAt, date.timezone)}.`);
-  if (now >= startsAt) return done(`Too late: the ${date.date} show has already started, so no reminders.`);
+  if (now < sendAt) return skip(`Too early: reminders for ${date.date} go out at ${formatClock(sendAt, date.timezone)}.`);
+  if (now >= startsAt) return skip(`Too late: the ${date.date} show has already started, so no reminders.`);
 
   const comics = await listComediansForDate(date.id);
   const comicCount = comics.filter((c) => !c.is_waitlist && c.check_in_status !== 'not_coming').length;

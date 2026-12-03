@@ -276,8 +276,11 @@ export async function sendReminderReport(r: {
   eventDate: string;
   sent: ReminderPerson[];
   failed: ReminderPerson[];
+  note?: string; // for a test run that didn't send, why not
 }): Promise<void> {
-  const subject = r.test
+  const subject = r.note
+    ? `[TEST] Reminder run didn't send: ${r.note}`
+    : r.test
     ? `[TEST] Day-of reminders for ${r.eventDate} would go to ${r.sent.length} people`
     : r.failed.length
       ? `${r.failed.length} people did NOT get their day-of reminder for ${r.eventDate}`

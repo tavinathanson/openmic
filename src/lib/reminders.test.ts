@@ -73,4 +73,15 @@ describe('runDayOfReminders', () => {
     for (const call of repos.sendDayOfReminder.mock.calls) expect(call[1]).toBeUndefined();
     expect(run.sent).toHaveLength(2);
   });
+
+  it('uses a test show and send time instead of today at 10am', async () => {
+    const at = new Date('2026-11-10T14:40:00Z'); // 9:40am EST, two days before the show
+    const early = await runDayOfReminders(new Date(at.getTime() - 60_000), { test: true, show: SHOW as never, sendAt: at });
+    expect(early).toMatchObject({ ran: false, message: expect.stringMatching(/Too early.*9:40am/) });
+
+    const run = await runDayOfReminders(at, { test: true, show: SHOW as never, sendAt: at });
+    expect(repos.getOpenMicDateOn).not.toHaveBeenCalled();
+    expect(run.ran).toBe(true);
+    expect(repos.sendDayOfReminder).toHaveBeenCalledTimes(2);
+  });
 });

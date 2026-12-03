@@ -47,11 +47,6 @@ interface PastAudience {
   number_of_people: number;
 }
 
-interface ReminderTestResult {
-  message: string;
-  sent: { id: string; name: string; type: 'comedian' | 'audience' }[];
-}
-
 interface PastLineup {
   date: OpenMicDateSummary;
   comedians: PastComedian[];
@@ -88,8 +83,15 @@ export default function AdminPage() {
   const [pastLineup, setPastLineup] = useState<PastLineup | null>(null);
   const [pastLoading, setPastLoading] = useState(false);
   const [pastError, setPastError] = useState<string | null>(null);
-  const [reminderTime, setReminderTime] = useState('10:00');
-  const [reminderResult, setReminderResult] = useState<ReminderTestResult | null>(null);
+  // Default the reminder test to two minutes from now, Eastern.
+  const [reminderTime, setReminderTime] = useState(() =>
+    new Date(Date.now() + 2 * 60_000).toLocaleTimeString('en-GB', {
+      timeZone: 'America/New_York',
+      hour: '2-digit',
+      minute: '2-digit',
+    })
+  );
+  const [reminderResult, setReminderResult] = useState<string | null>(null);
   const [reminderBusy, setReminderBusy] = useState(false);
 
   const activeDate = pastDates.find((d) => d.id === activeDateId);
@@ -103,9 +105,9 @@ export default function AdminPage() {
         body: JSON.stringify({ time: reminderTime }),
       });
       const data = await res.json();
-      setReminderResult(res.ok ? data : { message: data.error || 'Reminder test failed', sent: [] });
+      setReminderResult(res.ok ? data.message : data.error || 'Reminder test failed');
     } catch {
-      setReminderResult({ message: 'Reminder test failed', sent: [] });
+      setReminderResult('Reminder test failed');
     }
     setReminderBusy(false);
   };
@@ -912,9 +914,9 @@ export default function AdminPage() {
         <div className="bg-card rounded-xl p-6 shadow-sm border border-border">
           <h2 className="text-xl font-semibold mb-1 text-gray-800">Day-of Reminder Test</h2>
           <p className="text-sm text-gray-500 mb-4">
-            See what the 10am reminder would do at a given time on show day
-            {activeDate ? ` (${formatEventDate(activeDate.date)})` : ''}, Eastern. Only you get emailed: a sample of each
-            email and the list of who would get one.
+            Pick a time in the next few minutes (Eastern). At that time the real reminder run fires as if it were 10am,
+            using the signups for the next show{activeDate ? ` (${formatEventDate(activeDate.date)})` : ''}. Only you get
+            emailed: a sample of each email and the list of who would get one.
           </p>
           <div className="flex gap-2">
             <input
@@ -928,21 +930,10 @@ export default function AdminPage() {
               disabled={reminderBusy || !reminderTime}
               className="text-sm bg-white border border-gray-300 text-gray-700 px-3 py-1.5 rounded-md hover:bg-gray-50 transition-colors disabled:opacity-50"
             >
-              {reminderBusy ? 'Testing…' : '✉️ Test reminders'}
+              {reminderBusy ? 'Scheduling…' : '✉️ Schedule test'}
             </button>
           </div>
-          {reminderResult && (
-            <div className="mt-3 text-sm text-gray-700">
-              <p>{reminderResult.message}</p>
-              {reminderResult.sent.length > 0 && (
-                <ul className="mt-2 list-disc pl-5 text-gray-600">
-                  {reminderResult.sent.map((p) => (
-                    <li key={p.id}>{p.name} ({p.type})</li>
-                  ))}
-                </ul>
-              )}
-            </div>
-          )}
+          {reminderResult && <p className="mt-3 text-sm text-gray-700">{reminderResult}</p>}
         </div>
 
         <div className="bg-card rounded-xl p-6 shadow-sm border border-border">
