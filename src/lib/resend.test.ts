@@ -187,10 +187,12 @@ describe('buildDayOfReminder', () => {
     expect(html).toContain('/list');
   });
 
-  it('gives audience one line with the comic count and nothing else', () => {
+  it('gives audience one line with the comic count and the sign-off', () => {
     const { subject, html } = buildDayOfReminder({ ...base, type: 'audience' });
     expect(subject).toBe("Reminder: tonight's open mic at Crave @7pm");
-    expect(html).toContain('come any time! 12 comics are signed up to perform.');
+    expect(html).toContain("You're signed up to watch tonight's open mic!");
+    expect(html).toContain('come any time. 12 comics are signed up to perform.');
+    expect(html).toContain('Thanks!<br>Tavi');
     expect(html).not.toContain('cancel');
     expect(html).not.toContain('/list');
   });

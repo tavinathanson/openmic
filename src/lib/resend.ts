@@ -217,6 +217,8 @@ export interface DayOfReminderParams {
   comicCount: number;
 }
 
+const SIGN_OFF = `<p>Thanks!<br>Tavi<br><a href="https://tavicomedy.com">tavicomedy.com</a></p>`;
+
 /** Subject and HTML for the 10am day-of reminder. Comics get the full rundown; audience get one line. */
 export function buildDayOfReminder(p: DayOfReminderParams): { subject: string; html: string } {
   const start = formatClock(p.startsAt, p.timezone);
@@ -226,7 +228,7 @@ export function buildDayOfReminder(p: DayOfReminderParams): { subject: string; h
     const comics = `${p.comicCount} comic${p.comicCount === 1 ? ' is' : 's are'} signed up to perform.`;
     return {
       subject: `Reminder: tonight's open mic at ${VENUE_NAME} @${start}`,
-      html: `<p>The show starts at ${start} at ${venue}, come any time! ${comics}</p>`,
+      html: `<p>You're signed up to watch tonight's open mic! The show starts at ${start} at ${venue}, come any time. ${comics}</p>\n${SIGN_OFF}`,
     };
   }
 
@@ -237,7 +239,7 @@ export function buildDayOfReminder(p: DayOfReminderParams): { subject: string; h
       `<p>See you tonight at ${venue}! Order is by weighted lottery: extra "tickets" for signing up early online and showing up by ${formatInTimeZone(p.checkInBy, p.timezone, 'h:mm')}. <strong>We start at ${formatInTimeZone(p.startsAt, p.timezone, 'h:mmaaa')}.</strong></p>`,
       `<p>If you can't make it please let me know (or cancel <a href="${cancelUrlFor(p.signupId, 'comedian')}">here</a>) so I can open your spot for someone else.</p>`,
       `<p>Once we start, you can <strong>check the list anytime</strong> to see the order: <a href="${listUrl}">live updated order</a></p>`,
-      `<p>Thanks!<br>Tavi<br><a href="https://tavicomedy.com">tavicomedy.com</a></p>`,
+      SIGN_OFF,
     ].join('\n'),
   };
 }
