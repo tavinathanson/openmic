@@ -178,6 +178,14 @@ The sync process:
 - Creates a new Google Sheet named "New Comedians - [date]" with only the new emails
 - You can then manually review and add these to your main sheet as needed
 
+### Day-of Reminder Emails
+
+At 10am on show day (in the event's timezone), everyone signed up gets a reminder: comics get the lottery, cancel and live list details; audience get a one-line note with the comic count. Waitlisted comics, anyone marked not coming, and anyone who signed up after 10am are skipped. After each run you get a report of who got one, and anyone whose email failed is named at the top so you can reach out.
+
+The `.github/workflows/day-of-reminders.yml` schedule polls every 15 minutes through the late morning; `src/lib/reminders.ts` decides whether it's time, so daylight saving and late runs don't matter. Each signup is stamped with `reminder_sent_at` right before its email, so nobody gets two. It needs these repository secrets in addition to `DATABASE_URL`: `RESEND_API_KEY`, `NEXT_PUBLIC_APP_EMAIL`, `NEXT_PUBLIC_APP_URL`, `EXTRA_NOTIFY_EMAIL`.
+
+The admin page's "Day-of Reminder Test" runs the same logic as if it were any time you pick, but only emails you: a sample of each email plus the list of who would get one.
+
 ## Deployment
 
 The app is optimized for Vercel deployment. Just push to GitHub and import your repo in Vercel. Make sure to add all your environment variables in the Vercel project settings.

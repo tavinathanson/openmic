@@ -1,6 +1,8 @@
 import { Resend } from 'resend';
 import { format } from 'date-fns';
+import { formatInTimeZone } from 'date-fns-tz';
 import { getDateText } from './date-utils';
+import { VENUE_MAP_URL, VENUE_NAME, formatClock } from './openMic';
 
 if (!process.env.RESEND_API_KEY) {
   throw new Error('Missing env.RESEND_API_KEY');
@@ -21,6 +23,11 @@ const SENDER_NAME = process.env.NODE_ENV === 'development'
   : 'Tavi Nathanson';
 
 const EXTRA_NOTIFY_EMAIL = process.env.EXTRA_NOTIFY_EMAIL;
+const FROM = `${SENDER_NAME} <${process.env.NEXT_PUBLIC_APP_EMAIL}>`;
+
+function cancelUrlFor(id: string, type: 'comedian' | 'audience'): string {
+  return `${process.env.NEXT_PUBLIC_APP_URL}/cancel?id=${id}&type=${type}`;
+}
 
 interface EmailParams {
   email: string;
@@ -46,7 +53,7 @@ async function sendEmail({
     throw new Error('Invalid date provided for email');
   }
 
-  const cancelUrl = `${process.env.NEXT_PUBLIC_APP_URL}/cancel?id=${id}&type=${type}`;
+  const cancelUrl = cancelUrlFor(id, type);
   
   // Format the date text using timezone-aware logic
   const dateText = getDateText(date, timezone);
@@ -65,7 +72,7 @@ async function sendEmail({
   }
   
   await resend.emails.send({
-    from: `${SENDER_NAME} <${process.env.NEXT_PUBLIC_APP_EMAIL}>`,
+    from: FROM,
     to: email,
     bcc: EXTRA_NOTIFY_EMAIL,
     subject: isWaitlist 
@@ -121,13 +128,13 @@ export async function sendWaitlistPromotionEmail(
     throw new Error('Invalid date provided for email');
   }
 
-  const cancelUrl = `${process.env.NEXT_PUBLIC_APP_URL}/cancel?id=${id}&type=comedian`;
+  const cancelUrl = cancelUrlFor(id, 'comedian');
   const dateText = getDateText(date, timezone);
   const [hours, minutes] = time.split(':');
   const formattedTime = format(new Date(2000, 0, 1, parseInt(hours), parseInt(minutes)), 'h:mm a');
 
   await resend.emails.send({
-    from: `${SENDER_NAME} <${process.env.NEXT_PUBLIC_APP_EMAIL}>`,
+    from: FROM,
     to: email,
     bcc: EXTRA_NOTIFY_EMAIL,
     subject: `You're off the waitlist for Crave Laughs Open Mic ${dateText}`,
@@ -142,7 +149,7 @@ export async function sendCancellationNotification(
   note?: string
 ) {
   await resend.emails.send({
-    from: `${SENDER_NAME} <${process.env.NEXT_PUBLIC_APP_EMAIL}>`,
+    from: FROM,
     to: EXTRA_NOTIFY_EMAIL,
     subject: `Open Mic Cancellation: ${fullName}`,
     html: `
@@ -179,7 +186,7 @@ export async function sendEmailErrorNotification(
 
   try {
     await resend.emails.send({
-      from: `${SENDER_NAME} <${process.env.NEXT_PUBLIC_APP_EMAIL}>`,
+      from: FROM,
       to: EXTRA_NOTIFY_EMAIL,
       subject,
       html: `
@@ -200,4 +207,85 @@ export async function sendEmailErrorNotification(
     // If we can't even send the error notification, just log it
     console.error('Failed to send error notification:', notificationError);
   }
+}
+export interface DayOfReminderParams {
+  signupId: string;
+  type: 'comedian' | 'audience';
+  startsAt: Date;
+  checkInBy: Date;
+  timezone: string;
+  comicCount: number;
+}
+
+/** Subject and HTML for the 10am day-of reminder. Comics get the full rundown; audience get one line. */
+export function buildDayOfReminder(p: DayOfReminderParams): { subject: string; html: string } {
+  const start = formatClock(p.startsAt, p.timezone);
+  const venue = `<a href="${VENUE_MAP_URL}">${VENUE_NAME}</a>`;
+
+  if (p.type === 'audience') {
+    const comics = `${p.comicCount} comic${p.comicCount === 1 ? ' is' : 's are'} signed up to perform.`;
+    return {
+      subject: `Reminder: tonight's open mic at ${VENUE_NAME} @${start}`,
+      html: `<p>The show starts at ${start} at ${venue}, come any time! ${comics}</p>`,
+    };
+  }
+
+  const listUrl = `${process.env.NEXT_PUBLIC_APP_URL}/list`;
+  return {
+    subject: `Reminder: you're signed up for tonight's open mic at ${VENUE_NAME} @${start}`,
+    html: [
+      `<p>See you tonight at ${venue}! Order is by weighted lottery: extra "tickets" for signing up early online and showing up by ${formatInTimeZone(p.checkInBy, p.timezone, 'h:mm')}. <strong>We start at ${formatInTimeZone(p.startsAt, p.timezone, 'h:mmaaa')}.</strong></p>`,
+      `<p>If you can't make it please let me know (or cancel <a href="${cancelUrlFor(p.signupId, 'comedian')}">here</a>) so I can open your spot for someone else.</p>`,
+      `<p>Once we start, you can <strong>check the list anytime</strong> to see the order: <a href="${listUrl}">live updated order</a></p>`,
+      `<p>Thanks!<br>Tavi<br><a href="https://tavicomedy.com">tavicomedy.com</a></p>`,
+    ].join('\n'),
+  };
+}
+
+/**
+ * Send one day-of reminder to `to`. With no recipient it's a test: the email
+ * goes to the organizer instead, marked [TEST]. Throws if Resend rejects it.
+ */
+export async function sendDayOfReminder(p: DayOfReminderParams, to?: string): Promise<void> {
+  const { subject, html } = buildDayOfReminder(p);
+  const { error } = await resend.emails.send({
+    from: FROM,
+    to: to ?? EXTRA_NOTIFY_EMAIL,
+    subject: to ? subject : `[TEST ${p.type}] ${subject}`,
+    html,
+  });
+  if (error) throw new Error(`${error.name}: ${error.message}`);
+}
+
+export interface ReminderPerson {
+  id: string;
+  name: string;
+  email: string;
+  type: 'comedian' | 'audience';
+  error?: string;
+}
+
+function personList(people: ReminderPerson[]): string {
+  const items = people.map((p) => `<li>${p.name} (${p.email}, ${p.type})${p.error ? `: ${p.error}` : ''}</li>`);
+  return `<ul>${items.join('')}</ul>`;
+}
+
+/** Tell the organizer who got the day-of reminder, and loudly, who didn't. */
+export async function sendReminderReport(r: {
+  test: boolean;
+  eventDate: string;
+  sent: ReminderPerson[];
+  failed: ReminderPerson[];
+}): Promise<void> {
+  const subject = r.test
+    ? `[TEST] Day-of reminders for ${r.eventDate} would go to ${r.sent.length} people`
+    : r.failed.length
+      ? `${r.failed.length} people did NOT get their day-of reminder for ${r.eventDate}`
+      : `Day-of reminders for ${r.eventDate} sent to ${r.sent.length} people`;
+  const sections = [
+    r.failed.length && `<p><strong>These people did NOT get a reminder. You may want to reach out:</strong></p>${personList(r.failed)}`,
+    r.sent.length && `<p>${r.test ? 'Would send to' : 'Sent to'}:</p>${personList(r.sent)}`,
+    r.test && '<p>This was a test. Only you were emailed and nothing was recorded.</p>',
+  ];
+  await resend.emails.send({ from: FROM, to: EXTRA_NOTIFY_EMAIL, subject, html: sections.filter(Boolean).join('\n') });
 }

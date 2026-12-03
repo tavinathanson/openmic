@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from 'react';
 import { fetchActiveDate } from '@/utils/activeDate';
+import { VENUE_MAP_URL } from '@/lib/openMic';
 
 export default function EventInfo() {
   const [date, setDate] = useState<string | null>(null);
@@ -115,7 +116,7 @@ export default function EventInfo() {
         <div className="flex-grow text-center md:text-left space-y-4">
           <div>
             <h2 className="text-2xl font-heading font-semibold text-foreground mb-2">
-              Next Open Mic at <a href="https://maps.app.goo.gl/pM9FxDS2vsw3QuGbA" target="_blank" className="text-primary hover:underline">Crave Nature&apos;s Eatery</a>
+              Next Open Mic at <a href={VENUE_MAP_URL} target="_blank" className="text-primary hover:underline">Crave Nature&apos;s Eatery</a>
             </h2>
             <p className="text-lg text-muted">
               {date}

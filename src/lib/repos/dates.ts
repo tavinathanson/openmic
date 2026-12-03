@@ -74,3 +74,9 @@ export async function ensureUpcomingActiveDate(
 
   return { created: true, date };
 }
+
+/** The open mic date on a given YYYY-MM-DD calendar day, or null if there isn't one. */
+export async function getOpenMicDateOn(dateStr: string): Promise<OpenMicDate | null> {
+  const row = await db.selectFrom('open_mic_dates').selectAll().where('date', '=', dateStr).executeTakeFirst();
+  return row ?? null;
+}

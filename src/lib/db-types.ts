@@ -38,6 +38,7 @@ export interface SignUpsTable {
   check_in_status: Generated<CheckInStatus | null>;
   lottery_order: Generated<number | null>;
   checked_in_at: Generated<string | null>;
+  reminder_sent_at: Generated<string | null>;
   created_at: string;
 }
 

@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
-import { getCheckInOpensAt, isComedianSignupWindowOpen, getComedianSignupOpenDate, todayEastern } from './openMic';
+import { getCheckInOpensAt, isComedianSignupWindowOpen, getComedianSignupOpenDate, todayEastern, getReminderSendAt, formatClock } from './openMic';
 
 describe('todayEastern', () => {
   beforeEach(() => { vi.useFakeTimers(); });
@@ -103,5 +103,29 @@ describe('getCheckInOpensAt', () => {
 
   it('opens 15 minutes before a 7pm EST show', () => {
     expect(getCheckInOpensAt('2026-11-12', '19:00:00').toISOString()).toBe('2026-11-12T23:45:00.000Z');
+  });
+});
+
+describe('getReminderSendAt', () => {
+  it('is 10am Eastern during daylight time (14:00 UTC)', () => {
+    expect(getReminderSendAt('2026-07-15').toISOString()).toBe('2026-07-15T14:00:00.000Z');
+  });
+
+  it('is 10am Eastern during standard time (15:00 UTC)', () => {
+    expect(getReminderSendAt('2026-11-12').toISOString()).toBe('2026-11-12T15:00:00.000Z');
+  });
+
+  it('follows the event timezone, not Eastern', () => {
+    expect(getReminderSendAt('2026-07-15', 'America/Los_Angeles').toISOString()).toBe('2026-07-15T17:00:00.000Z');
+  });
+});
+
+describe('formatClock', () => {
+  it('drops zero minutes', () => {
+    expect(formatClock(new Date('2026-07-15T23:00:00Z'))).toBe('7pm');
+  });
+
+  it('keeps nonzero minutes', () => {
+    expect(formatClock(new Date('2026-07-15T23:30:00Z'))).toBe('7:30pm');
   });
 });

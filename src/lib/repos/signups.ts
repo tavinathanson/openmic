@@ -173,3 +173,46 @@ export async function deleteSignup(id: string): Promise<DeletedSignup | null> {
     .executeTakeFirst();
   return row ?? null;
 }
+
+export interface ReminderRecipient {
+  id: string;
+  email: string;
+  full_name: string | null;
+  signup_type: SignupType;
+}
+
+/**
+ * Signups for a date that should get the day-of reminder and haven't yet:
+ * confirmed comedians not marked not coming, plus all audience, who signed up
+ * before the reminder time (later signups just got a "tonight" confirmation).
+ */
+export async function listReminderRecipients(dateId: string, signedUpBefore: Date): Promise<ReminderRecipient[]> {
+  return await db
+    .selectFrom('sign_ups')
+    .innerJoin('people', 'people.id', 'sign_ups.person_id')
+    .select(['sign_ups.id as id', 'people.email as email', 'people.full_name as full_name', 'sign_ups.signup_type as signup_type'])
+    .where('sign_ups.open_mic_date_id', '=', dateId)
+    .where('sign_ups.reminder_sent_at', 'is', null)
+    .where('sign_ups.is_waitlist', '=', false)
+    .where('sign_ups.created_at', '<', signedUpBefore.toISOString())
+    .where((eb) =>
+      eb.or([eb('sign_ups.check_in_status', 'is', null), eb('sign_ups.check_in_status', '!=', 'not_coming')])
+    )
+    .orderBy('sign_ups.created_at', 'asc')
+    .execute();
+}
+
+/**
+ * Atomically stamp one signup as reminded, right before its email goes out.
+ * Returns false if another run already claimed it, so nobody gets two.
+ */
+export async function claimReminder(id: string): Promise<boolean> {
+  const row = await db
+    .updateTable('sign_ups')
+    .set({ reminder_sent_at: new Date().toISOString() })
+    .where('id', '=', id)
+    .where('reminder_sent_at', 'is', null)
+    .returning('id')
+    .executeTakeFirst();
+  return !!row;
+}

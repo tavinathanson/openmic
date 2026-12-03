@@ -12,7 +12,7 @@ vi.mock('resend', () => ({
 }));
 
 // Now import the functions to test
-import { sendEmailErrorNotification, sendCancellationNotification } from './resend';
+import { sendEmailErrorNotification, sendCancellationNotification, buildDayOfReminder } from './resend';
 
 describe('sendEmailErrorNotification', () => {
   beforeEach(() => {
@@ -166,5 +166,32 @@ describe('sendCancellationNotification', () => {
     expect(callArg.html).toContain('audience@example.com');
     expect(callArg.html).toContain('audience');
     expect(callArg.html).toContain('Found other plans');
+  });
+});
+
+describe('buildDayOfReminder', () => {
+  const base = {
+    signupId: 'signup-1',
+    startsAt: new Date('2026-11-12T00:00:00Z'), // 7pm EST on Nov 11
+    checkInBy: new Date('2026-11-11T23:45:00Z'),
+    timezone: 'America/New_York',
+    comicCount: 12,
+  };
+
+  it('gives comics the full rundown with times in the event timezone', () => {
+    const { subject, html } = buildDayOfReminder({ ...base, type: 'comedian' });
+    expect(subject).toBe("Reminder: you're signed up for tonight's open mic at Crave @7pm");
+    expect(html).toContain('showing up by 6:45');
+    expect(html).toContain('We start at 7:00pm');
+    expect(html).toContain('/cancel?id=signup-1&type=comedian');
+    expect(html).toContain('/list');
+  });
+
+  it('gives audience one line with the comic count and nothing else', () => {
+    const { subject, html } = buildDayOfReminder({ ...base, type: 'audience' });
+    expect(subject).toBe("Reminder: tonight's open mic at Crave @7pm");
+    expect(html).toContain('come any time! 12 comics are signed up to perform.');
+    expect(html).not.toContain('cancel');
+    expect(html).not.toContain('/list');
   });
 });

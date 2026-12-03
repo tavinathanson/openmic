@@ -47,6 +47,11 @@ interface PastAudience {
   number_of_people: number;
 }
 
+interface ReminderTestResult {
+  message: string;
+  sent: { id: string; name: string; type: 'comedian' | 'audience' }[];
+}
+
 interface PastLineup {
   date: OpenMicDateSummary;
   comedians: PastComedian[];
@@ -83,6 +88,29 @@ export default function AdminPage() {
   const [pastLineup, setPastLineup] = useState<PastLineup | null>(null);
   const [pastLoading, setPastLoading] = useState(false);
   const [pastError, setPastError] = useState<string | null>(null);
+  const [reminderAt, setReminderAt] = useState('');
+  const [reminderResult, setReminderResult] = useState<ReminderTestResult | null>(null);
+  const [reminderBusy, setReminderBusy] = useState(false);
+
+  // Default the reminder test to 10am on the active show date, when the real one goes out.
+  const activeDate = pastDates.find((d) => d.id === activeDateId);
+  const reminderTestAt = reminderAt || (activeDate ? `${activeDate.date}T10:00` : '');
+
+  const testReminders = async () => {
+    setReminderBusy(true);
+    try {
+      const res = await fetch('/api/admin/reminders', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ at: reminderTestAt }),
+      });
+      const data = await res.json();
+      setReminderResult(res.ok ? data : { message: data.error || 'Reminder test failed', sent: [] });
+    } catch {
+      setReminderResult({ message: 'Reminder test failed', sent: [] });
+    }
+    setReminderBusy(false);
+  };
 
   const copyEmails = async (kind: 'comedians' | 'audience') => {
     const rows = kind === 'comedians' ? comedians : audience;
@@ -879,6 +907,41 @@ export default function AdminPage() {
                   </div>
                 </div>
               ))}
+            </div>
+          )}
+        </div>
+
+        <div className="bg-card rounded-xl p-6 shadow-sm border border-border">
+          <h2 className="text-xl font-semibold mb-1 text-gray-800">Day-of Reminder Test</h2>
+          <p className="text-sm text-gray-500 mb-4">
+            See what the 10am reminder would do at a given time (Eastern). Only you get emailed: a sample of each email
+            and the list of who would get one.
+          </p>
+          <div className="flex gap-2">
+            <input
+              type="datetime-local"
+              value={reminderTestAt}
+              onChange={(e) => setReminderAt(e.target.value)}
+              className="flex-1 border border-gray-300 rounded-md px-3 py-1.5 text-sm"
+            />
+            <button
+              onClick={testReminders}
+              disabled={reminderBusy || !reminderTestAt}
+              className="text-sm bg-white border border-gray-300 text-gray-700 px-3 py-1.5 rounded-md hover:bg-gray-50 transition-colors disabled:opacity-50"
+            >
+              {reminderBusy ? 'Testing…' : '✉️ Test reminders'}
+            </button>
+          </div>
+          {reminderResult && (
+            <div className="mt-3 text-sm text-gray-700">
+              <p>{reminderResult.message}</p>
+              {reminderResult.sent.length > 0 && (
+                <ul className="mt-2 list-disc pl-5 text-gray-600">
+                  {reminderResult.sent.map((p) => (
+                    <li key={p.id}>{p.name} ({p.type})</li>
+                  ))}
+                </ul>
+              )}
             </div>
           )}
         </div>
