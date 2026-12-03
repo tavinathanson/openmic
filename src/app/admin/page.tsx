@@ -75,7 +75,7 @@ export default function AdminPage() {
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [editingOrder, setEditingOrder] = useState(false);
-  const [copied, setCopied] = useState(false);
+  const [copied, setCopied] = useState<'comedians' | 'audience' | null>(null);
   const [draftIds, setDraftIds] = useState<string[] | null>(null);
   const [addQuery, setAddQuery] = useState('');
   const [pastDates, setPastDates] = useState<OpenMicDateSummary[]>([]);
@@ -84,12 +84,13 @@ export default function AdminPage() {
   const [pastLoading, setPastLoading] = useState(false);
   const [pastError, setPastError] = useState<string | null>(null);
 
-  const copyNames = async () => {
-    const names = comedians.map(c => c.email).filter(Boolean).join(', ');
+  const copyEmails = async (kind: 'comedians' | 'audience') => {
+    const rows = kind === 'comedians' ? comedians : audience;
+    const emails = rows.map(r => r.email).filter(Boolean).join(', ');
     try {
-      await navigator.clipboard.writeText(names);
-      setCopied(true);
-      setTimeout(() => setCopied(false), 2000);
+      await navigator.clipboard.writeText(emails);
+      setCopied(kind);
+      setTimeout(() => setCopied(null), 2000);
     } catch {
       alert('Failed to copy');
     }
@@ -417,14 +418,19 @@ export default function AdminPage() {
       <div className="max-w-2xl mx-auto space-y-8">
         <h1 className="text-3xl font-bold text-center text-gray-800">Open Mic Admin</h1>
 
-        {comedians.length > 0 && (
-          <div className="flex justify-center">
-            <button
-              onClick={copyNames}
-              className="text-sm bg-white border border-gray-300 text-gray-700 px-3 py-1.5 rounded-md hover:bg-gray-50 transition-colors"
-            >
-              {copied ? '✓ Copied!' : `📋 Copy ${comedians.length} emails`}
-            </button>
+        {(comedians.length > 0 || audience.length > 0) && (
+          <div className="flex justify-center gap-2">
+            {([['comedians', comedians.length], ['audience', audience.length]] as const).map(([kind, count]) =>
+              count > 0 && (
+                <button
+                  key={kind}
+                  onClick={() => copyEmails(kind)}
+                  className="text-sm bg-white border border-gray-300 text-gray-700 px-3 py-1.5 rounded-md hover:bg-gray-50 transition-colors"
+                >
+                  {copied === kind ? '✓ Copied!' : `📋 Copy ${count} ${kind === 'audience' ? 'audience ' : ''}emails`}
+                </button>
+              )
+            )}
           </div>
         )}
 
